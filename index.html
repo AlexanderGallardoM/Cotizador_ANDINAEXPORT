@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cotizador de exportación</title>
+<style>
+  /* Colores de la marca */
+  :root {
+    --verde: #2F5D3A;
+    --terracota: #C0683A;
+    --crema: #F3EAD8;
+    --cafe: #3B2A20;
+    --linea: #D9CBB0;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    background: var(--crema);
+    color: var(--cafe);
+    font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* Encabezado */
+  header {
+    background: var(--verde);
+    color: #fff;
+    padding: 16px 20px;
+    text-align: center;
+    font-weight: 600;
+    border-bottom: 4px solid var(--terracota);
+  }
+
+  main { max-width: 480px; margin: 0 auto; padding: 22px 20px 8px; }
+  h1 { margin: 0 0 18px; color: var(--verde); font-size: 1.65rem; line-height: 1.15; }
+
+  /* Formulario */
+  .campo { margin: 0 0 18px; padding: 0; border: 0; }
+  .etiqueta { display: block; margin: 0 0 6px; padding: 0; font-weight: 600; }
+
+  select, input[type="text"] {
+    width: 100%;
+    min-height: 54px;
+    padding: 10px 14px;
+    border: 2px solid var(--linea);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--cafe);
+    font: inherit;
+  }
+
+  .opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .opcion {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 64px;
+    padding: 8px 12px;
+    border: 2px solid var(--linea);
+    border-radius: 10px;
+    background: #fff;
+    line-height: 1.25;
+    cursor: pointer;
+  }
+  .opcion:has(input:checked) { border-color: var(--verde); }
+  .opcion input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--verde); }
+  .opcion small { display: block; font-size: .82rem; }
+
+  .precio { margin: 6px 0 0; color: var(--verde); font-weight: 600; }
+
+  /* Aviso de cantidad incorrecta */
+  .aviso {
+    margin: 8px 0 0;
+    padding: 10px 12px;
+    border-left: 5px solid var(--terracota);
+    background: #fff;
+    font-weight: 600;
+  }
+
+  /* Botones */
+  .boton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 60px;
+    padding: 12px 16px;
+    border: 0;
+    border-radius: 12px;
+    color: #fff;
+    font: inherit;
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .calcular { background: var(--terracota); }
+  .whatsapp { background: var(--verde); margin-top: 18px; }
+  :focus-visible { outline: 3px solid var(--cafe); outline-offset: 2px; }
+
+  /* Resultado */
+  #resultado { margin-top: 22px; padding: 20px; border-radius: 14px; background: #fff; scroll-margin-top: 12px; }
+  #resultado:focus { outline: none; }
+  h2 { margin: 0 0 4px; color: var(--verde); font-size: 1.2rem; }
+  #resumen { margin: 0 0 10px; }
+  dl { margin: 0; }
+  .fila {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--linea);
+  }
+  dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .total { display: block; padding-top: 14px; border: 0; color: var(--verde); font-weight: 700; }
+  .total dd { font-size: 1.9rem; line-height: 1.2; }
+
+  footer { padding: 18px 20px 28px; text-align: center; font-size: .9rem; }
+</style>
+</head>
+<body>
+
+<header>Andina Export · Del Ande a tu taza</header>
+
+<main>
+  <noscript><p class="aviso">Abre este archivo en Chrome, Safari o Edge para usar el cotizador.</p></noscript>
+  <h1>Cotizador de exportación</h1>
+
+  <div id="formulario">
+    <div class="campo">
+      <label class="etiqueta" for="producto">Producto</label>
+      <select id="producto"></select>
+      <p class="precio" id="precio-producto"></p>
+    </div>
+
+    <div class="campo">
+      <label class="etiqueta" for="cantidad">Cantidad en kg</label>
+      <input id="cantidad" type="text" inputmode="numeric" maxlength="9"
+             autocomplete="off" placeholder="Ejemplo: 500" aria-describedby="aviso">
+      <p class="aviso" id="aviso" role="alert" hidden></p>
+    </div>
+
+    <fieldset class="campo">
+      <legend class="etiqueta">Condición de entrega</legend>
+      <div class="opciones">
+        <label class="opcion">
+          <input type="radio" name="entrega" value="FOB Callao" checked>
+          <span>FOB Callao<small>Precio base</small></span>
+        </label>
+        <label class="opcion">
+          <input type="radio" name="entrega" value="CIF Hamburgo">
+          <span>CIF Hamburgo<small>Incluye flete y seguro</small></span>
+        </label>
+      </div>
+    </fieldset>
+
+    <button class="boton calcular" id="calcular" type="button">Calcular cotización</button>
+  </div>
+
+  <section id="resultado" tabindex="-1" aria-labelledby="titulo-resultado" hidden>
+    <h2 id="titulo-resultado">Tu cotización</h2>
+    <p id="resumen"></p>
+    <dl>
+      <div class="fila"><dt>Precio por kg</dt><dd id="r-precio"></dd></div>
+      <div class="fila"><dt>Subtotal</dt><dd id="r-subtotal"></dd></div>
+      <div class="fila"><dt id="r-etiqueta-descuento"></dt><dd id="r-descuento"></dd></div>
+      <div class="fila total"><dt>Total referencial</dt><dd id="r-total"></dd></div>
+    </dl>
+    <a class="boton whatsapp" id="whatsapp" href="#" target="_blank" rel="noopener">Pedir cotización formal por WhatsApp</a>
+  </section>
+</main>
+
+<footer>Precios referenciales · Cotización válida por 15 días</footer>
+
+<script>
+// ============================================================
+// TABLA DE PRECIOS (en dólares por kg)
+// Usa punto para los decimales. Ejemplo: 7.80
+// ============================================================
+const PRODUCTOS = [
+  { nombre: "Café verde orgánico",      precio: 7.80 },  // Para cambiar un precio, edita solo este número
+  { nombre: "Café tostado orgánico",    precio: 14.60 }, // Para cambiar un precio, edita solo este número
+  { nombre: "Quinua blanca orgánica",   precio: 3.40 },  // Para cambiar un precio, edita solo este número
+  { nombre: "Quinua tricolor orgánica", precio: 4.90 }   // Para cambiar un precio, edita solo este número
+];
+
+// Otras reglas del negocio
+const RECARGO_CIF = 0.45;    // Dólares por kg que se suman con CIF Hamburgo
+const PEDIDO_MINIMO = 100;   // Kilos
+const DESCUENTOS = [         // De mayor a menor cantidad
+  { desdeKg: 5000, porcentaje: 8 },
+  { desdeKg: 1000, porcentaje: 5 }
+];
+
+// ============================================================
+// FUNCIONAMIENTO (no hace falta tocar nada desde aquí)
+// ============================================================
+const ver = (id) => document.getElementById(id);
+
+// Separa los miles con un espacio: 5000 -> 5 000
+const miles = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, " ");
+
+// Convierte centavos en texto: 508250 -> US$ 5 082,50
+function dolares(centavos) {
+  const entero = Math.floor(centavos / 100);
+  const decimales = String(centavos % 100).padStart(2, "0");
+  return "US$ " + miles(entero) + "," + decimales;
+}
+
+// Trabajamos en centavos para que las sumas sean exactas
+const aCentavos = (valor) => Math.round(valor * 100);
+
+// Entiende 1000, 1 000, 1.000 y 1,000. Devuelve null si no es un número entero.
+function leerKilos(texto) {
+  const limpio = texto.trim();
+  if (!/^(\d+|\d{1,3}([ .,]\d{3})+)$/.test(limpio)) return null;
+  return Number(limpio.replace(/[ .,]/g, ""));
+}
+
+// Hace la cuenta de la cotización
+function cotizar(producto, kilos, entrega) {
+  const recargo = entrega === "CIF Hamburgo" ? aCentavos(RECARGO_CIF) : 0;
+  const precio = aCentavos(producto.precio) + recargo;
+  const subtotal = precio * kilos;
+  const regla = DESCUENTOS.find((d) => kilos >= d.desdeKg);
+  const porcentaje = regla ? regla.porcentaje : 0;
+  const descuento = Math.round(subtotal * porcentaje / 100);
+  return { precio, subtotal, porcentaje, descuento, total: subtotal - descuento };
+}
+
+function mostrarAviso(texto) {
+  ver("aviso").textContent = texto;
+  ver("aviso").hidden = false;
+  ver("cantidad").setAttribute("aria-invalid", "true");
+  ver("cantidad").focus();
+}
+
+// Si el comprador cambia algo, se borra el resultado anterior
+// para que nunca envíe un total que ya no corresponde
+function limpiar() {
+  ver("resultado").hidden = true;
+  ver("aviso").hidden = true;
+  ver("cantidad").removeAttribute("aria-invalid");
+}
+
+// Llena la lista de productos con los datos de la tabla
+PRODUCTOS.forEach((p, i) => {
+  ver("producto").add(new Option(p.nombre + " – " + dolares(aCentavos(p.precio)) + "/kg", i));
+});
+
+// Muestra debajo de la lista el precio del producto elegido
+function mostrarPrecio() {
+  ver("precio-producto").textContent = "Precio: " + dolares(aCentavos(PRODUCTOS[ver("producto").value].precio)) + " por kg";
+}
+ver("producto").addEventListener("change", mostrarPrecio);
+window.addEventListener("pageshow", mostrarPrecio);
+mostrarPrecio();
+
+ver("formulario").addEventListener("input", limpiar);
+
+function calcular() {
+  limpiar();
+
+  const producto = PRODUCTOS[ver("producto").value];
+  const entrega = document.querySelector('input[name="entrega"]:checked').value;
+  const kilos = leerKilos(ver("cantidad").value);
+
+  if (kilos === null) {
+    mostrarAviso("Escribe la cantidad en kilos enteros. Ejemplo: 500");
+    return;
+  }
+  if (kilos < PEDIDO_MINIMO) {
+    mostrarAviso("El pedido mínimo es de " + PEDIDO_MINIMO + " kg");
+    return;
+  }
+
+  const c = cotizar(producto, kilos, entrega);
+
+  ver("resumen").textContent = producto.nombre + " · " + miles(kilos) + " kg · " + entrega;
+  ver("r-precio").textContent = dolares(c.precio);
+  ver("r-subtotal").textContent = dolares(c.subtotal);
+  ver("r-etiqueta-descuento").textContent = "Descuento por volumen (" + c.porcentaje + " %)";
+  ver("r-descuento").textContent = (c.descuento > 0 ? "− " : "") + dolares(c.descuento);
+  ver("r-total").textContent = dolares(c.total);
+
+  // Prepara el mensaje de WhatsApp
+  const mensaje = [
+    "Hola, Andina Export. Quisiera una cotización formal:",
+    "• Producto: " + producto.nombre,
+    "• Cantidad: " + miles(kilos) + " kg",
+    "• Condición de entrega: " + entrega,
+    "• Total referencial: " + dolares(c.total)
+  ].join("\n").replace(/ /g, " ");
+  ver("whatsapp").href = "https://wa.me/?text=" + encodeURIComponent(mensaje);
+
+  ver("resultado").hidden = false;
+  ver("resultado").focus({ preventScroll: true });
+  ver("resultado").scrollIntoView({ block: "nearest" });
+}
+
+// Calcula al pulsar el botón o la tecla Enter en la cantidad
+ver("calcular").addEventListener("click", calcular);
+ver("cantidad").addEventListener("keydown", (evento) => {
+  if (evento.key === "Enter") calcular();
+});
+</script>
+</body>
+</html>
