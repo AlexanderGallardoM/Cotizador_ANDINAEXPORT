@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cotizador de exportación · Andina Export</title>
+<!-- Mini app de respaldo · Sesión 4 · Programa de IA Aplicada (CCE). Precios referenciales de un caso simulado. -->
+<style>
+  /* ===== CSS: la apariencia (colores, tamaños, espacios) ===== */
+  :root { --verde:#2F5D3A; --terracota:#C0683A; --crema:#F3EAD8; --cafe:#3B2A20; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial, Helvetica, sans-serif; background:var(--crema); color:var(--cafe); }
+  header { background:var(--verde); color:#fff; padding:22px 16px; text-align:center; }
+  header h1 { margin:0; font-size:1.5rem; }
+  header p { margin:6px 0 0; opacity:.9; }
+  main { max-width:560px; margin:20px auto; padding:0 16px 40px; }
+  .tarjeta { background:#fff; border-radius:14px; padding:20px; box-shadow:0 2px 10px rgba(0,0,0,.08); margin-bottom:16px; }
+  label { display:block; font-weight:bold; margin:14px 0 6px; }
+  select, input { width:100%; padding:12px; font-size:1rem; border:1px solid #cbbfa8; border-radius:10px; }
+  .radios { display:flex; gap:10px; }
+  .radios label { flex:1; font-weight:normal; border:1px solid #cbbfa8; border-radius:10px; padding:10px; margin:0; cursor:pointer; }
+  .radios input { width:auto; margin-right:6px; }
+  button { width:100%; padding:14px; font-size:1rem; font-weight:bold; border:0; border-radius:10px; cursor:pointer; margin-top:10px; }
+  .principal { background:var(--terracota); color:#fff; }
+  .secundario { background:var(--verde); color:#fff; }
+  .fila { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px dashed #e2d8c4; }
+  .total { font-size:1.35rem; font-weight:bold; color:var(--verde); border-bottom:0; padding-top:12px; }
+  .alerta { background:#fde8df; color:#8a3a14; padding:12px; border-radius:10px; display:none; }
+  .nota { font-size:.8rem; color:#6b5a4c; text-align:center; }
+  #resultado { display:none; }
+</style>
+</head>
+<body>
+<!-- ===== HTML: la estructura (qué elementos hay en la página) ===== -->
+<header>
+  <h1>Cotizador de exportación</h1>
+  <p>Andina Export · Del Ande a tu taza</p>
+</header>
+<main>
+  <section class="tarjeta">
+    <label for="producto">1. Producto</label>
+    <select id="producto">
+      <option value="cafe_verde">Café verde orgánico · US$ 7,80 por kg</option>
+      <option value="cafe_tostado">Café tostado orgánico · US$ 14,60 por kg</option>
+      <option value="quinua_blanca">Quinua blanca orgánica · US$ 3,40 por kg</option>
+      <option value="quinua_tricolor">Quinua tricolor orgánica · US$ 4,90 por kg</option>
+    </select>
+
+    <label for="cantidad">2. Cantidad en kg (mínimo 100 kg)</label>
+    <input id="cantidad" type="number" min="0" step="10" placeholder="Ejemplo: 1200">
+
+    <label>3. Condición de entrega (Incoterm)</label>
+    <div class="radios">
+      <label><input type="radio" name="incoterm" value="FOB" checked>FOB Callao</label>
+      <label><input type="radio" name="incoterm" value="CIF">CIF Hamburgo (+ US$ 0,45 por kg)</label>
+    </div>
+
+    <button class="principal" onclick="calcular()">Calcular cotización</button>
+  </section>
+
+  <div id="alerta" class="alerta"></div>
+
+  <section id="resultado" class="tarjeta">
+    <div class="fila"><span>Precio por kg</span><span id="r_precio"></span></div>
+    <div class="fila"><span>Subtotal</span><span id="r_subtotal"></span></div>
+    <div class="fila"><span id="r_desc_txt">Descuento por volumen</span><span id="r_desc"></span></div>
+    <div class="fila total"><span>Total referencial</span><span id="r_total"></span></div>
+    <p class="nota">Cotización válida por 15 días · Precios referenciales en dólares</p>
+    <button class="secundario" onclick="enviarWhatsApp()">Pedir cotización formal por WhatsApp</button>
+  </section>
+
+  <p class="nota">Caso simulado para fines académicos · Programa de IA Aplicada · CCE</p>
+</main>
+
+<script>
+  // ===== JavaScript: el comportamiento (los cálculos y botones) =====
+  // Para cambiar un precio, edita solo el número de esta tabla.
+  const PRODUCTOS = {
+    cafe_verde:      { nombre: "Café verde orgánico",      precio: 7.80 },
+    cafe_tostado:    { nombre: "Café tostado orgánico",    precio: 14.60 },
+    quinua_blanca:   { nombre: "Quinua blanca orgánica",   precio: 3.40 },
+    quinua_tricolor: { nombre: "Quinua tricolor orgánica", precio: 4.90 }
+  };
+  const FLETE_CIF_POR_KG = 0.45;   // flete y seguro hasta Hamburgo
+  const PEDIDO_MINIMO_KG = 100;
+  let ultimaCotizacion = "";
+
+  function dolares(valor) {
+    return "US$ " + valor.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function calcular() {
+    const producto = PRODUCTOS[document.getElementById("producto").value];
+    const kg = Number(document.getElementById("cantidad").value);
+    const incoterm = document.querySelector('input[name="incoterm"]:checked').value;
+    const alerta = document.getElementById("alerta");
+    const resultado = document.getElementById("resultado");
+
+    if (!kg || kg < PEDIDO_MINIMO_KG) {
+      alerta.textContent = "El pedido mínimo es de " + PEDIDO_MINIMO_KG + " kg. Escribe una cantidad mayor.";
+      alerta.style.display = "block";
+      resultado.style.display = "none";
+      return;
+    }
+    alerta.style.display = "none";
+
+    const precioKg = producto.precio + (incoterm === "CIF" ? FLETE_CIF_POR_KG : 0);
+    const subtotal = precioKg * kg;
+    let tasa = 0;
+    if (kg >= 5000) tasa = 0.08; else if (kg >= 1000) tasa = 0.05;
+    const descuento = subtotal * tasa;
+    const total = subtotal - descuento;
+
+    document.getElementById("r_precio").textContent = dolares(precioKg);
+    document.getElementById("r_subtotal").textContent = dolares(subtotal);
+    document.getElementById("r_desc_txt").textContent = "Descuento por volumen (" + (tasa * 100) + " %)";
+    document.getElementById("r_desc").textContent = "- " + dolares(descuento);
+    document.getElementById("r_total").textContent = dolares(total);
+    resultado.style.display = "block";
+
+    ultimaCotizacion = "Hola, Andina Export. Quiero una cotización formal: " + producto.nombre + ", " +
+      kg.toLocaleString("es-PE") + " kg, " + incoterm + ". Total referencial: " + dolares(total) + ".";
+  }
+
+  function enviarWhatsApp() {
+    // Abre WhatsApp con el mensaje listo; el usuario elige a quién enviarlo.
+    window.open("https://wa.me/?text=" + encodeURIComponent(ultimaCotizacion), "_blank");
+  }
+</script>
+</body>
+</html>
